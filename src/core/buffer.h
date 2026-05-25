@@ -43,6 +43,11 @@ public:
     size_t read_head() const { return _read_head; }
     size_t write_head() const { return _write_head; }
 
+    // Set the write-head advance rate (samples per tick).
+    // 1.0 = normal; match generator increment in Reel overdub for vari-speed recording.
+    void   set_write_increment(const float val) { _write_increment = val; }
+    float  write_increment()   const { return _write_increment; }
+
     Frame* raw() const { return _buffer; }
     size_t size() const { return _buffer_size; }
 
@@ -68,6 +73,8 @@ private:
     size_t  _size;
     size_t  _target_length;
     size_t  _write_head;
+    float   _write_increment;  // advance per tick (1.0 = normal)
+    float   _write_accum;      // fractional accumulator for sub-sample advance
     size_t  _read_head;
     size_t  _fade_counter;
     size_t  _wrap_counter;

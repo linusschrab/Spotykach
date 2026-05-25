@@ -8,14 +8,16 @@
 using namespace spotykach;
 
 Buffer::Buffer():
-_buffer         { nullptr },
-_buffer_size  { 0 },
-_feedback       { 0.95 }, //-3dB
-_size         { 0 },
-_write_head     { 0 },
-_read_head      { 0 },
-_fade_counter   { 0 },
-_state          { State::idle }
+_buffer           { nullptr },
+_buffer_size      { 0 },
+_feedback         { 0.95 }, //-3dB
+_size             { 0 },
+_write_head       { 0 },
+_write_increment  { 1.f },
+_write_accum      { 0.f },
+_read_head        { 0 },
+_fade_counter     { 0 },
+_state            { State::idle }
 {}
 
 void Buffer::init(Frame* buf, size_t length) {
@@ -27,9 +29,10 @@ void Buffer::init(Frame* buf, size_t length) {
 
 void Buffer::set_recording(const bool is_rec_on) {
     switch (_state) {
-        case State::idle: 
+        case State::idle:
             if (is_rec_on) {
                 _write_head = _read_head - std::min(size_t(1), _read_head);
+                _write_accum = 0.f;   // reset fractional accumulator on overdub start
                 _state = State::fadein;
                 _fade_counter = 0;
             }
@@ -63,6 +66,7 @@ void Buffer::cut()
     _cut_switch.set_on(true);
     _did_cut = true;
     _write_head = 0;
+    _write_accum = 0.f;
 }
 bool Buffer::read_reset_did_cut()
 {
@@ -76,6 +80,7 @@ void Buffer::clear()
     auto size = sizeof(Frame) * _buffer_size;
     std::memset(_buffer, 0, size);
     _write_head = 0;
+    _write_accum = 0.f;
     _read_head = 0;
     _size = 0;
     _cut_switch.set_on(false, true);
@@ -194,12 +199,20 @@ void Buffer::write(const float in0, const float in1) {
     f.r = in1 * fade + f.r * fb_fade;
     _buffer[_write_head] = f;
 
-    // Advance write head
-    _write_head ++;
+    // Advance write head.
+    // During overdub (looping + recording) advance at _write_increment per tick so
+    // the write head stays locked to the play head — vari-speed / tape-sync behaviour.
+    // During initial recording always advance by exactly 1 so every input sample is
+    // captured faithfully and the loop length is set correctly.
     if (_cut_switch.is_on()) {
-        if (_write_head >= _size) _write_head = 0;
-    } 
+        _write_accum += _write_increment;
+        auto steps = static_cast<size_t>(_write_accum);
+        _write_accum -= static_cast<float>(steps);
+        _write_head += steps;
+        if (_write_head >= _size) _write_head %= _size;
+    }
     else {
+        _write_head++;
         if (_write_head >= _buffer_size) {
             _size = _buffer_size;
             cut();

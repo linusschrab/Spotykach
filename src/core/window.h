@@ -177,6 +177,7 @@ private:
       r.ll = _loop_length;
       r.rb = rev_base;
       r.inc = _increment;
+      r.wi  = buf->write_increment();   // vari-speed: matches inc in Reel overdub
       r.wh = static_cast<int32_t>(buf->write_head());
       r.rs = static_cast<int32_t>(buf->rec_size());
       r.is_rev = _is_reverse;

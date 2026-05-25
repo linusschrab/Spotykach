@@ -443,6 +443,15 @@ void Deck::process_in(const float in0, const float in1)
         }
     }
 
+    // Reel mode vari-speed recording: lock the write head to the play-head speed
+    // so overdubbing always lands on top of the current tape position.
+    // Every other mode keeps the write head at 1×.
+    if (_mode == Mode::Reel && _buffer.is_overdubbing()) {
+        _buffer.set_write_increment(_generator.increment());
+    } else {
+        _buffer.set_write_increment(1.f);
+    }
+
     _buffer.write(src0, src1);
 
     if (_is_cut_queued) {
